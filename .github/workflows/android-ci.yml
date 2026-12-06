@@ -52,13 +52,21 @@ jobs:
       - name: Run JVM unit tests
         run: |
           set -o pipefail
-          if ! ./gradlew testDebugUnitTest --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/test.log; then
+          if ! ./gradlew testDebugUnitTest --no-daemon --console=plain 2>&1 | tee /tmp/test.log; then
             python3 -c '
           import pathlib, re
           text = pathlib.Path("/tmp/test.log").read_text(errors="replace")
-          lines = [l for l in text.splitlines() if re.search(r"^(e:|FAILURE:|> |Caused by:|.*FAILED|.*Error:|.*error:)", l)]
-          for l in lines[:8]:
-              print("::error title=UnitTest/Compile::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          all_lines = text.splitlines()
+          picked = [l for l in all_lines if re.match(r"^(e: |.*FAILED$|.*error: |.*Exception: )", l)]
+          for idx, l in enumerate(all_lines):
+              if l.startswith("* What went wrong:"):
+                  picked.extend(all_lines[idx:idx+10])
+                  break
+          if not picked:
+              picked = all_lines[-10:]
+          for l in picked[:10]:
+              if l.strip():
+                  print("::error title=UnitTest/Compile::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:500])
           '
             exit 1
           fi
@@ -77,13 +85,27 @@ jobs:
       - name: Run Android Lint
         run: |
           set -o pipefail
-          if ! ./gradlew lintDebug --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/lint.log; then
+          if ! ./gradlew lintDebug --no-daemon --console=plain 2>&1 | tee /tmp/lint.log; then
             python3 -c '
-          import pathlib, re
-          text = pathlib.Path("/tmp/lint.log").read_text(errors="replace")
-          lines = [l for l in text.splitlines() if re.search(r"(Error:|FAILURE:|> |lint errors)", l)]
-          for l in lines[:8]:
-              print("::error title=AndroidLint::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          import pathlib, xml.etree.ElementTree as ET
+          p = pathlib.Path("app/build/reports/lint-results-debug.xml")
+          emitted = 0
+          if p.exists():
+              for i in ET.parse(p).getroot().findall("issue"):
+                  if i.attrib.get("severity") in ("Error", "Fatal") and emitted < 10:
+                      loc = i.find("location")
+                      f = loc.attrib.get("file", "") if loc is not None else ""
+                      ln = loc.attrib.get("line", "") if loc is not None else ""
+                      iid = i.attrib.get("id", "")
+                      imsg = i.attrib.get("message", "")
+                      msg = f"{iid}: {imsg} ({f}:{ln})"
+                      print("::error title=AndroidLint::" + msg.replace("%", "%25").replace("\n", " ")[:500])
+                      emitted += 1
+          if emitted == 0:
+              lines = pathlib.Path("/tmp/lint.log").read_text(errors="replace").splitlines()
+              for l in lines[-8:]:
+                  if l.strip():
+                      print("::error title=AndroidLint::" + l.replace("%", "%25")[:500])
           '
             exit 1
           fi
@@ -100,13 +122,14 @@ jobs:
       - name: Build Debug APK
         run: |
           set -o pipefail
-          if ! ./gradlew assembleDebug --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/build.log; then
+          if ! ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee /tmp/build.log; then
             python3 -c '
           import pathlib, re
-          text = pathlib.Path("/tmp/build.log").read_text(errors="replace")
-          lines = [l for l in text.splitlines() if re.search(r"^(e:|FAILURE:|> |Caused by:|.*error:)", l)]
-          for l in lines[:8]:
-              print("::error title=AssembleDebug::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          lines = pathlib.Path("/tmp/build.log").read_text(errors="replace").splitlines()
+          picked = [l for l in lines if re.match(r"^(e: |.*error: )", l)] or lines[-8:]
+          for l in picked[:10]:
+              if l.strip():
+                  print("::error title=AssembleDebug::" + l.replace("%", "%25")[:500])
           '
             exit 1
           fi
