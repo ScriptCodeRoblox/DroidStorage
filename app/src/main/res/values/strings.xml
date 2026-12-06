@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DroidStorage</string>
+    <string name="app_tagline">Local Storage Analyzer &amp; Safe File Utility</string>
+    <string name="content_desc_app_icon">DroidStorage emblem</string>
+</resources>

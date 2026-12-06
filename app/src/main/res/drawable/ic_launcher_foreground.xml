@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer hexagonal energy chassis (fits safely inside 66dp adaptive safe zone) -->
+    <path
+        android:pathData="M54,26 L77,39 L77,69 L54,82 L31,69 L31,39 Z"
+        android:fillColor="#111824"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="31"
+                android:startY="26"
+                android:endX="77"
+                android:endY="82"
+                android:type="linear">
+                <item android:color="#00E5FF" android:offset="0.0" />
+                <item android:color="#2979FF" android:offset="0.55" />
+                <item android:color="#00B8D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Layered storage drive bars -->
+    <path
+        android:pathData="M40,42 L68,42 L68,48 L40,48 Z"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40"
+                android:startY="45"
+                android:endX="68"
+                android:endY="45"
+                android:type="linear">
+                <item android:color="#00E5FF" android:offset="0.0" />
+                <item android:color="#40C4FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M40,51 L62,51 L62,57 L40,57 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="40"
+                android:startY="54"
+                android:endX="62"
+                android:endY="54"
+                android:type="linear">
+                <item android:color="#2979FF" android:offset="0.0" />
+                <item android:color="#00E5FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M40,60 L54,60 L54,66 L40,66 Z"
+        android:fillColor="#2979FF" />
+
+    <!-- Remaining capacity dim tracks -->
+    <path
+        android:pathData="M64,51 L68,51 L68,57 L64,57 Z"
+        android:fillColor="#2A3A52" />
+    <path
+        android:pathData="M56,60 L68,60 L68,66 L56,66 Z"
+        android:fillColor="#2A3A52" />
+
+    <!-- Top & bottom micro status nodes -->
+    <path
+        android:pathData="M51,33 L57,33 L54,36 Z"
+        android:fillColor="#00E5FF" />
+    <path
+        android:pathData="M49,73 L59,73"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#00E5FF" />
+</vector>
