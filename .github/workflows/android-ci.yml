@@ -25,19 +25,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v4
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Configure Gradle with caching
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
@@ -50,40 +50,98 @@ jobs:
           fi
 
       - name: Run JVM unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          if ! ./gradlew testDebugUnitTest --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/test.log; then
+            python3 -c '
+          import pathlib, re
+          text = pathlib.Path("/tmp/test.log").read_text(errors="replace")
+          lines = [l for l in text.splitlines() if re.search(r"^(e:|FAILURE:|> |Caused by:|.*FAILED|.*Error:|.*error:)", l)]
+          for l in lines[:8]:
+              print("::error title=UnitTest/Compile::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          '
+            exit 1
+          fi
+          python3 -c '
+          import glob, xml.etree.ElementTree as ET
+          total = failed = skipped = errors = 0
+          for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml")):
+              r = ET.parse(f).getroot()
+              total += int(r.attrib.get("tests", 0))
+              failed += int(r.attrib.get("failures", 0))
+              errors += int(r.attrib.get("errors", 0))
+              skipped += int(r.attrib.get("skipped", 0))
+          print(f"::notice title=Unit Tests Passed::{total} tests executed ({total - failed - errors - skipped} passed, {failed} failed, {errors} errors, {skipped} skipped)")
+          '
 
       - name: Run Android Lint
-        run: ./gradlew lintDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          if ! ./gradlew lintDebug --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/lint.log; then
+            python3 -c '
+          import pathlib, re
+          text = pathlib.Path("/tmp/lint.log").read_text(errors="replace")
+          lines = [l for l in text.splitlines() if re.search(r"(Error:|FAILURE:|> |lint errors)", l)]
+          for l in lines[:8]:
+              print("::error title=AndroidLint::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          '
+            exit 1
+          fi
+          python3 -c '
+          import pathlib, xml.etree.ElementTree as ET
+          p = pathlib.Path("app/build/reports/lint-results-debug.xml")
+          if p.exists():
+              issues = ET.parse(p).getroot().findall("issue")
+              errs = sum(1 for i in issues if i.attrib.get("severity") in ("Error", "Fatal"))
+              warns = sum(1 for i in issues if i.attrib.get("severity") == "Warning")
+              print(f"::notice title=Android Lint Passed::{errs} errors, {warns} warnings")
+          '
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          if ! ./gradlew assembleDebug --stacktrace --no-daemon --console=plain 2>&1 | tee /tmp/build.log; then
+            python3 -c '
+          import pathlib, re
+          text = pathlib.Path("/tmp/build.log").read_text(errors="replace")
+          lines = [l for l in text.splitlines() if re.search(r"^(e:|FAILURE:|> |Caused by:|.*error:)", l)]
+          for l in lines[:8]:
+              print("::error title=AssembleDebug::" + l.replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:400])
+          '
+            exit 1
+          fi
 
       - name: Verify Debug APK artifact
-        run: ls -lh app/build/outputs/apk/debug/*.apk
+        run: |
+          ls -lh app/build/outputs/apk/debug/*.apk
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          echo "::notice title=Debug APK Built::$(basename "$APK") | ${SIZE} bytes | sha256=${SHA}"
 
       - name: Upload unit test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest/
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload Android Lint report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-lint-report
           path: |
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload Debug APK
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: droidstorage-debug-apk
           path: app/build/outputs/apk/debug/*.apk

@@ -83,7 +83,7 @@ class StreamContentHasher(
                     if (read == -1) {
                         // File was shorter than expectedSizeBytes; we actually hashed the entire file
                         return@use PartialHashResult(
-                            digestHex = digest.digest().toHexString(),
+                            digestHex = digest.digest().toLowerHex(),
                             isFullHash = true
                         )
                     }
@@ -126,7 +126,7 @@ class StreamContentHasher(
                 }
 
                 PartialHashResult(
-                    digestHex = digest.digest().toHexString(),
+                    digestHex = digest.digest().toLowerHex(),
                     isFullHash = false
                 )
             }
@@ -150,7 +150,7 @@ class StreamContentHasher(
                         digest.update(buffer, 0, read)
                     }
                 }
-                digest.digest().toHexString()
+                digest.digest().toLowerHex()
             }
         }.getOrElse { throwable ->
             if (throwable is kotlinx.coroutines.CancellationException) throw throwable
@@ -163,7 +163,7 @@ class StreamContentHasher(
         private val PARTIAL_SEPARATOR = byteArrayOf(0x00, 0x44, 0x53, 0x50, 0x00) // \0DSP\0
         private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
-        internal fun ByteArray.toHexString(): String {
+        internal fun ByteArray.toLowerHex(): String {
             val result = CharArray(size * 2)
             for (i in indices) {
                 val value = this[i].toInt() and 0xFF

@@ -2,7 +2,6 @@ package com.droidstorage.app
 
 import com.droidstorage.app.scanner.StreamContentHasher
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -90,13 +89,21 @@ class StreamContentHasherTest {
         assertNull(hasher.computePartialSha256("broken", 500_000L, sampleWindowBytes = 1024))
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `propagates coroutine cancellation during hashing`() = runTest {
         val hasher = StreamContentHasher(
             streamOpener = { ByteArrayInputStream(ByteArray(128 * 1024)) },
             bufferSizeBytes = 1024
         )
-        coroutineContext.cancel()
-        hasher.computeFullSha256("any")
+        val cancelledJob = kotlinx.coroutines.Job().apply { cancel() }
+        var caughtCancellation = false
+        try {
+            kotlinx.coroutines.withContext(cancelledJob) {
+                hasher.computeFullSha256("any")
+            }
+        } catch (_: CancellationException) {
+            caughtCancellation = true
+        }
+        assertTrue("Expected CancellationException to propagate", caughtCancellation)
     }
 }

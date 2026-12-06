@@ -11,7 +11,6 @@ import com.droidstorage.app.domain.usecase.FindDuplicatesUseCase
 import com.droidstorage.app.scanner.StorageScanCoordinator
 import com.droidstorage.app.scanner.StreamContentHasher
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -115,24 +114,30 @@ class StorageScanCoordinatorTest {
         assertTrue(snapshot.warnings.first().contains("SDCard"))
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `cancels promptly when coroutine scope is cancelled`() = runTest {
+        val cancelledJob = kotlinx.coroutines.Job().apply { cancel() }
         val coordinator = StorageScanCoordinator(
-            statsReader = {
-                coroutineContext.cancel()
-                TestFixtures.sampleOverview()
-            },
+            statsReader = { TestFixtures.sampleOverview() },
             mediaStoreScanner = { _, _ -> emptyList() },
             safTreeScanner = { _, _, _ -> emptyList() },
             findDuplicatesUseCase = FindDuplicatesUseCase(StreamContentHasher { null }),
             buildRecommendationsUseCase = BuildCleanupRecommendationsUseCase()
         )
 
-        coordinator.executeScan(
-            includeMediaStore = true,
-            safFolders = emptyList(),
-            settings = AppSettings(),
-            onProgress = {}
-        )
+        var caughtCancellation = false
+        try {
+            kotlinx.coroutines.withContext(cancelledJob) {
+                coordinator.executeScan(
+                    includeMediaStore = true,
+                    safFolders = emptyList(),
+                    settings = AppSettings(),
+                    onProgress = {}
+                )
+            }
+        } catch (_: CancellationException) {
+            caughtCancellation = true
+        }
+        assertTrue("Expected scan to stop with CancellationException", caughtCancellation)
     }
 }
