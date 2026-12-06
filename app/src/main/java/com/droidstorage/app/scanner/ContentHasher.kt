@@ -50,8 +50,8 @@ fun interface UriStreamOpener {
  * Reads files in fixed 64 KiB chunks so multi-gigabyte videos never cause OutOfMemoryError.
  */
 class StreamContentHasher(
-    private val streamOpener: UriStreamOpener,
-    private val bufferSizeBytes: Int = ContentHasher.DEFAULT_BUFFER_SIZE_BYTES
+    private val bufferSizeBytes: Int = ContentHasher.DEFAULT_BUFFER_SIZE_BYTES,
+    private val streamOpener: UriStreamOpener
 ) : ContentHasher {
 
     override suspend fun computePartialSha256(
